@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Code</title>
+<style>
+  :root { --bg: #0e1116; --surface: #161b24; --border: #2a3342; --text: #e8ecf3; --muted: #9aa4b5; --accent: #5eb8ff; --or: #c9a24a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+  header { padding: 1.6rem 1.5rem 0.6rem; text-align: center; }
+  header h1 { font-size: 1.7rem; font-weight: 600; letter-spacing: 0.02em; }
+  header p { color: var(--muted); margin-top: 0.4rem; font-size: 0.95rem; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0.7rem 1.5rem 1rem; }
+  nav a, .pastille { color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 0.42rem 1.05rem; font: inherit; font-size: 0.9rem; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+  nav a:hover, .pastille:hover { border-color: var(--accent); color: var(--accent); }
+  nav a.active { border-color: var(--accent); color: var(--accent); background: #14202e; }
+
+  /* La table */
+  #table .barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 0.8rem; padding: 0 1rem 0.9rem; }
+  #retirer { visibility: hidden; }
+  #retirer.pret { visibility: visible; }
+  #tapis { position: relative; margin: 0 auto; }
+  .carte { position: absolute; perspective: 900px; cursor: pointer; opacity: 0; transition: opacity 0.5s, transform 0.2s; }
+  .carte.posee { opacity: 1; }
+  .carte.vue:hover { transform: translateY(-4px); z-index: 3; }
+  .carte .corps { position: relative; width: 100%; aspect-ratio: 1199 / 1312; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 0.9s; }
+  .carte.vue .corps { transform: none; }
+  .carte .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #0a0d12; box-shadow: 0 6px 22px rgba(0,0,0,0.5); }
+  .carte .dos { transform: rotateY(180deg); background: #0a0d12 url(dos.svg) center / cover; }
+  .carte .recto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .carte .nom { margin-top: 5px; text-align: center; line-height: 1.2; }
+  .carte .nom b { display: block; font-weight: 400; font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .carte .nom i { display: block; font-size: 1rem; font-style: italic; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.8s; }
+  .carte.vue .nom i { opacity: 1; }
+  #tapis.serre .nom i { display: none; }
+  #tapis.serre .nom b { white-space: normal; }
+
+  /* Visionneuse */
+  #vue { display: none; position: fixed; inset: 0; background: rgba(5, 8, 12, 0.97); z-index: 50; align-items: center; justify-content: center; }
+  #vue.ouverte { display: flex; }
+  #planche { position: relative; line-height: 0; user-select: none; -webkit-user-select: none; transition: opacity 0.45s; }
+  #planche.change { opacity: 0; }
+  #planche img { display: block; max-width: 88vw; max-height: 86vh; width: auto; height: auto; border-radius: 6px; box-shadow: 0 10px 60px rgba(0,0,0,0.6); }
+  #planche svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #planche svg * { fill: transparent; stroke: none; -webkit-tap-highlight-color: transparent; }
+  .mot {
+    position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 62%;
+    font-family: "Cormorant Garamond", Garamond, "Palatino Linotype", Georgia, serif;
+    font-style: italic; font-size: clamp(16px, 3.2vmin, 32px); line-height: 1.2;
+    color: #f6e3b0; text-align: center; text-wrap: balance; pointer-events: none;
+    text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 28px rgba(0,0,0,.9), 0 0 2px rgba(255,200,110,.6);
+    opacity: 0; filter: blur(7px); transition: opacity 2.4s ease-in, filter 2.4s ease-in;
+  }
+  .mot.vu { opacity: 1; filter: blur(0); transition: opacity .9s ease-out, filter .9s ease-out; }
+  .mot.furtif { transition: opacity 1.1s ease-in, filter 1.1s ease-in; }
+  .mot.furtif.vu { transition: opacity .7s ease-out, filter .7s ease-out; }
+  #vue .bouton { position: absolute; background: none; border: none; color: #cfd8e6; font-size: 2.4rem; cursor: pointer; padding: 1rem; line-height: 1; user-select: none; }
+  #vue .bouton:hover { color: #fff; }
+  #fermer { top: 0.5rem; right: 1rem; }
+  #plein { top: 0.5rem; right: 4.2rem; font-size: 2rem !important; }
+  #avant { left: 0.5rem; top: 50%; transform: translateY(-50%); }
+  #apres { right: 0.5rem; top: 50%; transform: translateY(-50%); }
+  #vue.seule #avant, #vue.seule #apres { display: none; }
+  #legende { position: absolute; bottom: 0.9rem; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 0.9rem; padding: 0 1rem; }
+  #legende strong { color: var(--text); font-weight: 600; }
+  /* Les options, derrière un bouton discret */
+  #options { top: 0.5rem; right: 7.4rem; opacity: 0.45; }
+  #options:hover, #options[aria-expanded="true"] { opacity: 1; }
+  #options svg { display: block; width: 1.6rem; height: 2rem; fill: currentColor; }
+  #menu { position: absolute; top: 4.4rem; right: 1rem; z-index: 3; display: none; flex-direction: column; min-width: 13.5rem; padding: 0.4rem 0; background: rgba(22, 27, 36, 0.96); border: 1px solid var(--border); border-radius: 12px; }
+  #menu.ouvert { display: flex; }
+  #menu button { background: none; border: none; color: var(--muted); font: inherit; font-size: 0.92rem; text-align: left; padding: 0.5rem 1.1rem 0.5rem 2.1rem; cursor: pointer; position: relative; }
+  #menu button:hover { color: var(--text); }
+  #menu button[aria-checked="true"] { color: var(--accent); }
+  #menu button[aria-checked="true"]::before { content: "✓"; position: absolute; left: 0.9rem; }
+  #menu #auto { border-top: 1px solid var(--border); margin-top: 0.35rem; padding-top: 0.75rem; }
+  /* Voix seule : aucun mot sur l'image. */
+  #vue[data-version="voix"] .mot { display: none; }
+  #vue[data-version="survol"] #auto, #vue:not([data-version="defile"]) #son { display: none; }
+  /* Plein écran : l'image, et des flèches discrètes */
+  #vue.plein { background: #000; }
+  #vue.plein #planche img { max-width: 100vw; max-height: 100vh; border-radius: 0; box-shadow: none; }
+  #vue.plein #legende, #vue.plein #fermer { display: none; }
+  #vue.plein .bouton { opacity: 0.45; text-shadow: 0 0 8px #000, 0 0 3px #000; z-index: 2; }
+  #vue.plein .bouton:hover { opacity: 1; }
+  #vue.plein #plein { right: 1rem; }
+  #vue.plein #options { right: 4.2rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Code</h1>
+  <p id="sous">Cliquez sur la carte pour la tirer</p>
+</header>
+
+<section id="table">
+  <div class="barre">
+    <button class="pastille" id="retirer">Tirer une autre carte</button>
+  </div>
+  <div id="tapis"></div>
+</section>
+
+<div id="vue">
+  <button class="bouton" id="options" title="Options" aria-haspopup="true" aria-expanded="false">
+    <svg viewBox="0 0 24 30"><circle cx="4" cy="15" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="20" cy="15" r="2"/></svg>
+  </button>
+  <button class="bouton" id="plein" title="Plein écran (&uarr;)">&uarr;</button>
+  <button class="bouton" id="fermer" title="Fermer (Échap)">&times;</button>
+  <button class="bouton" id="avant" title="Tirer une autre carte (&larr;)">&#8249;</button>
+  <div id="planche"><img alt="" draggable="false"><svg preserveAspectRatio="none"></svg></div>
+  <button class="bouton" id="apres" title="Tirer une autre carte (&rarr;)">&#8250;</button>
+  <div id="menu" role="menu">
+    <button role="menuitemradio" data-version="voix">Voix seule</button>
+    <button role="menuitemradio" data-version="defile">Mots et voix</button>
+    <button role="menuitemradio" data-version="survol">Mots au survol</button>
+    <button role="menuitemcheckbox" id="auto" title="Barre d'espace">Défilement automatique</button>
+    <button role="menuitemcheckbox" id="son">Voix</button>
+  </div>
+  <div id="legende"></div>
+</div>
+
+<script src="planches.js?v=90053"></script>
+<script>
+  const HAUT = 1312 / 1199, PIED = 34;               // proportion d'une carte, place du titre dessous
+
+  const tapis = document.getElementById('tapis'), sous = document.getElementById('sous'), encore = document.getElementById('retirer');
+  const vue = document.getElementById('vue'), planche = document.getElementById('planche');
+  const image = planche.querySelector('img'), calque = planche.querySelector('svg');
+  const legende = document.getElementById('legende'), bascule = document.getElementById('plein');
+  let tiree = null, attente;
+  let auto = true;                                   // défilement automatique, en marche d'office : sans revoir une image avant la fin
+  const vues = new Set();
+
+  // Trois versions. La première est celle de toute nouvelle visite ; les autres se choisissent dans le menu :
+  //   'voix'   = la voix dit les textes, rien ne s'écrit sur l'image ;
+  //   'defile' = les textes passent aussi à l'écran, dans l'ordre de la phrase ;
+  //   'survol' = ils paraissent au passage de la souris, sans voix ni défilement.
+  let version = 'voix';
+  const enRoute = () => auto && version !== 'survol';
+  const DEBUT = 1000;                                // temps laissé à l'image seule avant le premier texte (ms)
+  const pas = mot => 1000 + 16 * mot.length;         // temps avant le texte suivant : un peu plus pour un long
+
+  // --- Une carte, face cachée : un clic la tire au hasard, la retourne et l'ouvre ---
+  tapis.innerHTML = '<div class="carte"><div class="corps"><div class="face dos"></div><div class="face recto"><img alt=""></div></div><div class="nom"><i></i></div></div>';
+  const carte = tapis.firstChild, recto = carte.querySelector('img'), titre = carte.querySelector('i');
+  setTimeout(() => carte.classList.add('posee'), 80);
+
+  function tirer(ouvrir) {
+    let p;
+    do { const a = new Uint32Array(1); crypto.getRandomValues(a); p = PLANCHES[a[0] % PLANCHES.length]; } while (p === tiree || (auto && vues.has(p)));
+    tiree = p;
+    vues.add(p);
+    if (vues.size >= PLANCHES.length) vues.clear();   // toutes vues : on recommence
+    titre.textContent = p.t;
+    recto.onload = () => { carte.classList.add('vue'); encore.classList.add('pret'); if (ouvrir) attente = setTimeout(montrer, 1700); };   // le temps de voir la carte se retourner
+    recto.src = 'planches/' + p.f;
+    sous.textContent = 'Cliquez sur l\'image ← → ↑';
+  }
+  carte.addEventListener('click', () => {
+    if (!sansVoix()) ouvrirSon();                    // le son ne s'autorise que pendant le clic
+    if (!tiree) tirer(true);
+    else if (carte.classList.contains('vue')) { clearTimeout(attente); montrer(); }
+  });
+  encore.addEventListener('click', () => {
+    if (!sansVoix()) ouvrirSon();
+    carte.classList.remove('vue');
+    clearTimeout(attente);
+    attente = setTimeout(tirer, 750, true);                // le temps que la carte se retourne
+  });
+
+  function disposer() {
+    const haut = innerHeight - tapis.getBoundingClientRect().top - scrollY - 16;
+    const l = Math.max(180, Math.min(innerWidth - 32, (haut - PIED) / HAUT, 520));
+    tapis.style.width = carte.style.width = l + 'px';
+    tapis.style.height = (l * HAUT + PIED) + 'px';
+    carte.style.left = carte.style.top = '0';
+  }
+  addEventListener('resize', disposer);
+  disposer();
+
+  // --- Visionneuse : une carte du tirage, dans la version choisie ---
+  function montrer() {
+    const p = tiree;
+    planche.classList.add('change');
+    arreter();
+    const voix = version !== 'survol' ? preparerVoix(p) : null;
+    image.onload = () => { planche.classList.remove('change'); if (version !== 'survol') derouler(p, voix); };
+    calque.innerHTML = '';
+    image.onerror = () => { if (enRoute() && vue.classList.contains('ouverte')) attente = setTimeout(autreCarte, 3000); };
+    image.src = 'planches/' + p.f;
+    calque.setAttribute('viewBox', '0 0 ' + p.l + ' ' + p.h);
+    if (version === 'survol') calque.innerHTML = p.z;
+    // Un seul texte par zone, à place fixe : il paraît au survol, s'efface peu après le départ.
+    const mots = {};
+    calque.querySelectorAll('[data-mot]').forEach(zone => {
+      const cle = zone.dataset.mot + '|' + zone.dataset.x + '|' + zone.dataset.y;
+      const neuf = !mots[cle];
+      const mot = mots[cle] || (mots[cle] = document.createElement('div'));
+      if (neuf) {
+        mot.className = 'mot';
+        mot.textContent = zone.dataset.mot;
+        mot.style.top = (zone.dataset.y / p.h * 100) + '%';
+        planche.appendChild(mot);
+      }
+      const placer = () => {
+        const l = planche.clientWidth, demi = mot.offsetWidth / 2 + 6;
+        mot.style.left = Math.min(Math.max(zone.dataset.x / p.l * l, demi), l - demi) + 'px';
+      };
+      zone.addEventListener('pointerenter', () => { clearTimeout(mot.attente); placer(); mot.classList.add('vu'); });
+      zone.addEventListener('pointerleave', e => {
+        clearTimeout(mot.attente);
+        mot.attente = setTimeout(() => mot.classList.remove('vu'), e.pointerType === 'mouse' ? 1200 : 3000);
+      });
+    });
+    legende.innerHTML = '<strong></strong>';
+    legende.querySelector('strong').textContent = p.t;
+    vue.classList.add('ouverte');
+    garderAllume(enRoute());
+  }
+
+  // --- Défilement : chaque texte paraît, reste pendant que le suivant arrive, s'efface à l'arrivée du troisième ---
+  const SILENCE = 2200;                              // défilement automatique : le dernier texte s'évanouit, puis l'image reste seule un instant
+  let passage, seance = 0, defile = [], fini = false;
+  function arreter() {
+    clearTimeout(passage);
+    taire();
+    seance++;
+    fini = false;
+    defile = [];
+    planche.querySelectorAll('.mot').forEach(m => m.remove());
+  }
+  async function derouler(p, voix) {
+    const moi = seance;
+    await Promise.race([voix, new Promise(r => setTimeout(r, version === 'voix' ? 15000 : 3000))]);   // réseau lent : les textes n'attendent pas plus
+    if (moi !== seance) return;
+    defile = p.o.map(([texte, x, y]) => {
+      const mot = document.createElement('div');
+      mot.className = 'mot furtif';
+      mot.textContent = texte;
+      planche.appendChild(mot);
+      return { mot, x: x / p.l, y: y / p.h };
+    });
+    placerTextes();
+    const suite = i => {
+      if (i > 1) defile[i - 2].mot.classList.remove('vu');
+      let duree = pas(p.o[Math.min(i, defile.length - 1)][0]);
+      if (i < defile.length) {
+        defile[i].mot.classList.add('vu');
+        duree = Math.max(duree, dire(p, i));           // le texte suivant attend la voix, ou presque
+      }
+      if (i <= defile.length) passage = setTimeout(suite, duree, i + 1);
+      else { fini = true; if (auto) passage = setTimeout(autreCarte, SILENCE); }
+    };
+    passage = setTimeout(suite, DEBUT, 0);
+  }
+  // Chaque texte sur son signe, sans sortir de l'image ni recouvrir les deux qui le précèdent.
+  function placerTextes() {
+    const l = planche.clientWidth, h = planche.clientHeight;
+    defile.forEach((t, i) => {
+      const L = t.mot.offsetWidth / 2 + 6, H = t.mot.offsetHeight / 2 + 4;
+      t.l = L; t.h = H;
+      t.px = Math.min(Math.max(t.x * l, L), l - L);
+      const voulu = Math.min(Math.max(t.y * h, H), h - H);
+      const avant = defile.slice(Math.max(0, i - 2), i).filter(a => Math.abs(a.px - t.px) < a.l + L);
+      const libre = y => y >= H && y <= h - H && avant.every(a => Math.abs(a.py - y) >= a.h + H - .5);
+      const choix = [voulu, ...avant.flatMap(a => [a.py - a.h - H, a.py + a.h + H])].filter(libre);
+      t.py = choix.length ? choix.reduce((a, b) => Math.abs(b - voulu) < Math.abs(a - voulu) ? b : a) : voulu;
+      t.mot.style.left = t.px + 'px';
+      t.mot.style.top = t.py + 'px';
+    });
+  }
+  new ResizeObserver(placerTextes).observe(planche);
+
+  // --- La voix : à chaque ouverture, au hasard, une femme, un homme, ou les deux qui alternent ---
+  const bouton = document.getElementById('son');
+  let muet = false, ctx, sortie, salle, partition = null, sources = [];
+  const sansVoix = () => version === 'survol' || (muet && version === 'defile');
+  try { muet = localStorage.getItem('code-muet') === '1'; } catch (e) {}
+
+  function ouvrirSon() {                             // à appeler dans un geste du lecteur, sinon le navigateur refuse
+    if (!ctx) {
+      const Contexte = window.AudioContext || window.webkitAudioContext;
+      if (!Contexte) return false;
+      ctx = new Contexte();
+      const n = Math.floor(ctx.sampleRate * 1.6), echo = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = echo.getChannelData(c);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      }
+      sortie = ctx.createGain(); sortie.gain.value = 0.9;
+      salle = ctx.createConvolver(); salle.buffer = echo;
+      const retour = ctx.createGain(); retour.gain.value = 0.35;
+      sortie.connect(ctx.destination);
+      sortie.connect(salle); salle.connect(retour); retour.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    return true;
+  }
+
+  async function preparerVoix(p) {
+    partition = null;
+    if (sansVoix() || !p.v || !ouvrirSon()) return;
+    const moi = seance, tour = ['f', 'h', Math.random() < 0.5 ? 'fh' : 'hf'][Math.floor(Math.random() * 3)];
+    const sons = {};
+    try {
+      await Promise.all([...new Set(tour)].map(async v => {
+        const r = await fetch('voix/' + p.f.replace('.jpg', '-' + v + '.mp3?' + p.v.k));
+        if (!r.ok) throw new Error(r.status);
+        const octets = await r.arrayBuffer();
+        sons[v] = await new Promise((ok, non) => ctx.decodeAudioData(octets, ok, non));
+      }));
+    } catch (e) { return; }                          // pas de voix : les textes défilent seuls
+    if (moi === seance) partition = { p, tour, sons };
+  }
+
+  function dire(p, i) {                              // murmure le texte i ; rend le temps avant le suivant, 0 s'il reste muet
+    if (sansVoix() || !partition || partition.p !== p || ctx.state !== 'running') return 0;
+    const v = partition.tour[i % partition.tour.length], [debut, duree] = p.v[v][i];
+    const s = ctx.createBufferSource();
+    s.buffer = partition.sons[v];
+    let bout = s;
+    if (ctx.createStereoPanner) {                    // la voix vient du côté du signe
+      bout = ctx.createStereoPanner();
+      bout.pan.value = (p.o[i][1] / p.l - 0.5) * 1.5;
+      s.connect(bout);
+    }
+    bout.connect(sortie);
+    s.start(0, debut / 1000, duree / 1000 + 0.15);
+    sources.push(s);
+    // Une seule voix : les murmures se touchent à peine. Deux voix : une fois sur deux, la seconde coupe la première.
+    const coupe = partition.tour.length > 1 && Math.random() < 0.5 ? 0.25 + Math.random() * 0.4 : 0;
+    return duree - Math.max(400, duree * coupe);
+  }
+
+  function taire() {
+    sources.forEach(s => { try { s.stop(); } catch (e) {} });
+    sources = [];
+  }
+
+  function montrerSon() {
+    bouton.setAttribute('aria-checked', !muet);
+  }
+  bouton.addEventListener('click', () => {
+    muet = !muet;
+    try { localStorage.setItem('code-muet', muet ? '1' : '0'); } catch (e) {}
+    montrerSon();
+    if (muet) taire(); else if (!partition && tiree) preparerVoix(tiree);
+  });
+  montrerSon();
+
+  // --- Les options : un menu derrière un bouton discret ---
+  const menu = document.getElementById('menu'), boutonMenu = document.getElementById('options');
+  const choix = menu.querySelectorAll('[data-version]');
+  function ouvrirMenu(oui) {
+    menu.classList.toggle('ouvert', oui);
+    boutonMenu.setAttribute('aria-expanded', oui);
+    if (!oui) document.activeElement.blur();         // sinon la barre d'espace agirait sur le bouton
+  }
+  function montrerVersion() {
+    vue.dataset.version = version;
+    choix.forEach(b => b.setAttribute('aria-checked', b.dataset.version === version));
+  }
+  boutonMenu.addEventListener('click', () => ouvrirMenu(!menu.classList.contains('ouvert')));
+  menu.addEventListener('click', () => ouvrirMenu(false));
+  choix.forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.version === version) return;
+    version = b.dataset.version;
+    montrerVersion();
+    montrer();                                       // la même image reprend dans la nouvelle version
+  }));
+  montrerVersion();
+
+  // --- Défilement automatique : l'image suivante arrive quand le dernier texte s'est évanoui ---
+  const boutonAuto = document.getElementById('auto');
+  let veille = null;
+  async function garderAllume(oui) {                 // sur téléphone, l'écran ne doit pas s'éteindre en route
+    try {
+      if (oui && !veille && navigator.wakeLock) {
+        veille = await navigator.wakeLock.request('screen');
+        veille.addEventListener('release', () => { veille = null; });
+        if (!enRoute() || !vue.classList.contains('ouverte')) veille.release();
+      } else if (!oui && veille) veille.release();
+    } catch (e) {}
+  }
+  function basculerAuto() {
+    auto = !auto;
+    boutonAuto.setAttribute('aria-checked', auto);
+    garderAllume(enRoute());
+    if (fini) { clearTimeout(passage); if (auto) autreCarte(); }   // textes déjà passés : on enchaîne tout de suite
+  }
+  boutonAuto.setAttribute('aria-checked', auto);
+  boutonAuto.addEventListener('click', basculerAuto);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && enRoute() && vue.classList.contains('ouverte')) garderAllume(true);
+  });
+
+  // Depuis la vue agrandie, plein écran compris : une autre carte, tirée au hasard.
+  function autreCarte() {
+    clearTimeout(attente);
+    planche.classList.add('change');
+    attente = setTimeout(() => { tirer(); montrer(); }, 300);
+  }
+
+  function pleinEcran(oui) {
+    vue.classList.toggle('plein', oui);
+    bascule.innerHTML = oui ? '&darr;' : '&uarr;';
+    bascule.title = oui ? 'Quitter le plein écran (↓)' : 'Plein écran (↑)';
+    if (oui && !document.fullscreenElement && vue.requestFullscreen) vue.requestFullscreen().catch(() => {});
+    if (!oui && document.fullscreenElement) document.exitFullscreen();
+  }
+  // Sortie par Échap ou par le navigateur : revenir à la vue ordinaire.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pleinEcran(false); });
+
+  function fermer() {
+    pleinEcran(false);
+    ouvrirMenu(false);
+    vue.classList.remove('ouverte');
+    clearTimeout(attente);
+    arreter();
+    garderAllume(false);
+    image.removeAttribute('src');
+  }
+
+  document.getElementById('fermer').addEventListener('click', fermer);
+  document.getElementById('avant').addEventListener('click', autreCarte);
+  document.getElementById('apres').addEventListener('click', autreCarte);
+  bascule.addEventListener('click', () => { pleinEcran(!vue.classList.contains('plein')); bascule.blur(); });
+  vue.addEventListener('click', e => {               // un clic à côté ferme d'abord le menu
+    if (menu.classList.contains('ouvert') && !menu.contains(e.target) && !boutonMenu.contains(e.target)) { ouvrirMenu(false); e.stopPropagation(); }
+  }, true);
+  vue.addEventListener('click', e => { if (e.target === vue && !vue.classList.contains('plein')) fermer(); });
+  window.addEventListener('keydown', e => {
+    if (!vue.classList.contains('ouverte')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') autreCarte();
+    else if (e.key === ' ' && version !== 'survol') basculerAuto();
+    else if (e.key === 'ArrowUp') pleinEcran(true);
+    else if (e.key === 'ArrowDown') pleinEcran(false);
+    else if (e.key === 'Escape') { if (menu.classList.contains('ouvert')) ouvrirMenu(false); else if (vue.classList.contains('plein')) pleinEcran(false); else fermer(); }
+    else return;
+    e.preventDefault();
+  }, true);
+</script>
+
+</body>
+</html>
